@@ -34,6 +34,7 @@ import org.jkiss.dbeaver.model.exec.compile.DBCCompileError;
 import org.jkiss.dbeaver.model.exec.compile.DBCCompileLogBase;
 import org.jkiss.dbeaver.model.exec.compile.DBCSourceHost;
 import org.jkiss.dbeaver.ui.UIUtils;
+import org.jkiss.dbeaver.ui.UIStyles;
 import org.jkiss.dbeaver.utils.GeneralUtils;
 import org.jkiss.utils.ArrayUtils;
 import org.jkiss.utils.CommonUtils;
@@ -107,19 +108,20 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
                 return;
             }
             int color = -1;
+            boolean isDark = UIStyles.isDarkTheme();
             switch (type) {
                 case LOG_LEVEL_TRACE:
-                    color = SWT.COLOR_DARK_BLUE;
+                    color = isDark ? SWT.COLOR_CYAN : SWT.COLOR_DARK_BLUE;
                     break;
                 case LOG_LEVEL_DEBUG:
                 case LOG_LEVEL_INFO:
                     break;
                 case LOG_LEVEL_WARN:
-                    color = SWT.COLOR_DARK_YELLOW;
+                    color = isDark ? SWT.COLOR_YELLOW : SWT.COLOR_DARK_YELLOW;
                     break;
                 case LOG_LEVEL_ERROR:
                 case LOG_LEVEL_FATAL:
-                    color = SWT.COLOR_DARK_RED;
+                    color = isDark ? SWT.COLOR_RED : SWT.COLOR_DARK_RED;
                     break;
                 default:
                     break;
@@ -156,7 +158,7 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
                     prevMessage = errorMessage;
                     TableItem stackItem = new TableItem(infoTable, SWT.NONE);
                     stackItem.setText(errorMessage);
-                    stackItem.setForeground(infoTable.getDisplay().getSystemColor(SWT.COLOR_RED));
+                    stackItem.setForeground(infoTable.getDisplay().getSystemColor(isDark ? SWT.COLOR_RED : SWT.COLOR_DARK_RED));
                     infoTable.showItem(stackItem);
                 }
             }
