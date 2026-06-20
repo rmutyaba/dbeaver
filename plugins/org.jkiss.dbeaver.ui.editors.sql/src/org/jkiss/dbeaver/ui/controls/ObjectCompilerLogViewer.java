@@ -30,12 +30,11 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableItem;
 import org.eclipse.ui.IWorkbenchCommandConstants;
 import org.eclipse.ui.internal.WorkbenchMessages;
-import org.eclipse.ui.PlatformUI;
-import org.eclipse.ui.themes.ITheme;
 import org.jkiss.dbeaver.model.exec.compile.DBCCompileError;
 import org.jkiss.dbeaver.model.exec.compile.DBCCompileLogBase;
 import org.jkiss.dbeaver.model.exec.compile.DBCSourceHost;
 import org.jkiss.dbeaver.ui.UIUtils;
+import org.jkiss.dbeaver.ui.controls.SQLEditorThemeSettings;
 import org.jkiss.dbeaver.utils.GeneralUtils;
 import org.jkiss.utils.ArrayUtils;
 import org.jkiss.utils.CommonUtils;
@@ -108,21 +107,20 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
             if (infoTable == null || infoTable.isDisposed()) {
                 return;
             }
-            ITheme currentTheme = PlatformUI.getWorkbench().getThemeManager().getCurrentTheme();
             org.eclipse.swt.graphics.Color themeColor = null;
             switch (type) {
                 case LOG_LEVEL_TRACE:
-                    themeColor = currentTheme.getColorRegistry().get("org.jkiss.dbeaver.sql.editor.color.compiler.trace");
+                    themeColor = SQLEditorThemeSettings.instance.editorCompilerTraceColor;
                     break;
                 case LOG_LEVEL_DEBUG:
                 case LOG_LEVEL_INFO:
                     break;
                 case LOG_LEVEL_WARN:
-                    themeColor = currentTheme.getColorRegistry().get("org.jkiss.dbeaver.sql.editor.color.compiler.warn");
+                    themeColor = SQLEditorThemeSettings.instance.editorCompilerWarnColor;
                     break;
                 case LOG_LEVEL_ERROR:
                 case LOG_LEVEL_FATAL:
-                    themeColor = currentTheme.getColorRegistry().get("org.jkiss.dbeaver.sql.editor.color.compiler.error");
+                    themeColor = SQLEditorThemeSettings.instance.editorCompilerErrorColor;
                     break;
                 default:
                     break;
@@ -159,7 +157,7 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
                     prevMessage = errorMessage;
                     TableItem stackItem = new TableItem(infoTable, SWT.NONE);
                     stackItem.setText(errorMessage);
-                    org.eclipse.swt.graphics.Color errorColor = currentTheme.getColorRegistry().get("org.jkiss.dbeaver.sql.editor.color.compiler.error");
+                    org.eclipse.swt.graphics.Color errorColor = SQLEditorThemeSettings.instance.editorCompilerErrorColor;
                     stackItem.setForeground(errorColor != null ? errorColor : infoTable.getDisplay().getSystemColor(SWT.COLOR_DARK_RED));
                     infoTable.showItem(stackItem);
                 }
