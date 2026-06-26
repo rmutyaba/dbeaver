@@ -1910,8 +1910,9 @@ public class SQLEditor extends SQLEditorBase implements
     }
 
     private CTabItem getActiveResultsTab() {
-        return activeResultsTab == null || activeResultsTab.isDisposed() ?
-            (resultTabs == null ? null : resultTabs.getSelection()) : activeResultsTab;
+        if (resultTabs == null || resultTabs.isDisposed()) return null;
+        CTabItem sel = resultTabs.getSelection();
+        return (sel != null && !sel.isDisposed()) ? sel : null;
     }
 
     public void closeActiveTab() {
