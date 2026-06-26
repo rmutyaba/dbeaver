@@ -36,6 +36,9 @@ public class NumberFormatSample implements DBDDataFormatterSample {
     public static final String PROP_USE_TYPE_SCALE  ="useTypeScale";
     public static final String PROP_ROUNDING_MODE ="roundingMode";
     public static final String PROP_NATIVE_SPECIAL_VALUES = "nativeSpecialValues";
+    public static final String PROP_SCIENTIFIC_SMALL_VALUES = "scientificSmallValues";
+    public static final String PROP_SCIENTIFIC_EXP_SEP = "scientificExponentSeparator";
+    public static final String PROP_SCIENTIFIC_PATTERN = "scientificPattern";
     public static final String PROP_EXCLUDE_ID_COLUMNS = "excludeIdColumns";
 
     @NotNull
@@ -52,6 +55,8 @@ public class NumberFormatSample implements DBDDataFormatterSample {
         props.put(PROP_MIN_FRACT_DIGITS, tmp.getMinimumFractionDigits());
         props.put(PROP_USE_TYPE_SCALE, false);
         props.put(PROP_NATIVE_SPECIAL_VALUES, false);
+        props.put(PROP_SCIENTIFIC_EXP_SEP, "E");
+        props.put(PROP_SCIENTIFIC_PATTERN, tmp.toPattern()); // Use default locale-specific pattern
         props.put(PROP_EXCLUDE_ID_COLUMNS, false);
         // Use UNNECESSARY by default [#6493]
         // FIX: Use default. The problem in rounding was caused by float->double conversions.

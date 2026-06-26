@@ -29,6 +29,7 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.FieldPosition;
 import java.text.NumberFormat;
+import java.text.DecimalFormatSymbols;
 import java.text.ParseException;
 import java.util.Locale;
 import java.util.Map;
@@ -40,9 +41,11 @@ public class NumberDataFormatter implements DBDDataFormatter {
     private static final Log log = Log.getLog(NumberDataFormatter.class);
 
     private DecimalFormat numberFormat;
+    private DecimalFormat scientificFormat;
     private StringBuffer buffer;
     private FieldPosition position;
     private boolean nativeSpecialValues;
+    private boolean scientificSmallValues;
 
     public NumberDataFormatter() {
     }
@@ -117,6 +120,13 @@ public class NumberDataFormatter implements DBDDataFormatter {
         buffer = new StringBuffer();
         position = new FieldPosition(0);
         nativeSpecialValues = CommonUtils.toBoolean(properties.get(NumberFormatSample.PROP_NATIVE_SPECIAL_VALUES));
+        scientificSmallValues = CommonUtils.toBoolean(properties.get(NumberFormatSample.PROP_SCIENTIFIC_SMALL_VALUES));
+        String scientificExpSep = CommonUtils.toString(properties.get(NumberFormatSample.PROP_SCIENTIFIC_EXP_SEP));
+        String scientificPattern = CommonUtils.toString(properties.get(NumberFormatSample.PROP_SCIENTIFIC_PATTERN));
+
+        DecimalFormatSymbols symbols = DecimalFormatSymbols.getInstance();
+        symbols.setExponentSeparator(scientificExpSep);
+        scientificFormat = new DecimalFormat(scientificPattern, symbols);
     }
 
     @Nullable
@@ -147,6 +157,15 @@ public class NumberDataFormatter implements DBDDataFormatter {
             synchronized (this) {
                 buffer.setLength(0);
                 try {
+                    if (scientificSmallValues && value instanceof BigDecimal bigValue) {
+                        int maxFD = numberFormat.getMaximumFractionDigits();
+                        BigDecimal smallestValue = BigDecimal.valueOf(1.0).movePointLeft(maxFD);
+                        if (((bigValue.compareTo(smallestValue) < 0 && (bigValue.compareTo(BigDecimal.ZERO) > 0)) ||
+                             (bigValue.compareTo(smallestValue.negate()) > 0 && (bigValue.compareTo(BigDecimal.ZERO) < 0)))) {
+                            // This is a very small BigDecimal
+                            return scientificFormat.format(value, buffer, position).toString();
+                        }
+                    }
                     return numberFormat.format(value, buffer, position).toString();
                 } catch (ArithmeticException e) {
                     if (numberFormat.getRoundingMode() == RoundingMode.UNNECESSARY) {
