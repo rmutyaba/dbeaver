@@ -207,6 +207,26 @@ public interface SQLDialect {
     @NotNull
     String[] getScriptDelimiters();
 
+    /**
+     * Returns the subset of script delimiters that mark actual execution batch boundaries.
+     * <p>
+     * When non-null, during script execution (ALT+X) only these delimiters split
+     * the script into separate JDBC calls. Statements separated by other delimiters
+     * (like {@code ;}) are merged into a single execution batch.
+     * <p>
+     * All script delimiters are still used for editor features (folding, highlighting).
+     * <p>
+     * T-SQL needs this because {@code ;} is a statement terminator within a batch,
+     * not a batch separator. The actual batch separator is {@code GO}.
+     *
+     * @return batch separator strings, or {@code null} if all script delimiters
+     *         are batch separators (default)
+     */
+    @Nullable
+    default String[] getScriptBatchSeparators() {
+        return null;
+    }
+
     @Nullable
     String getScriptDelimiterRedefiner();
 

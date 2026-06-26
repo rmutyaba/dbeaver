@@ -120,6 +120,12 @@ public abstract class SQLServerDialectBase extends JDBCSQLDialect implements TPR
         return new String[]{";", "GO"};
     }
 
+    @Nullable
+    @Override
+    public String[] getScriptBatchSeparators() {
+        return new String[]{"GO"};
+    }
+
     @Override
     public boolean validIdentifierPart(char c, boolean quoted) {
         // SQL Server: All extra characters can be used in unquoted form

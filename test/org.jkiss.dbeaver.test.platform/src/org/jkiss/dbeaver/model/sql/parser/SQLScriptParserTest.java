@@ -728,6 +728,48 @@ public class SQLScriptParserTest extends DBeaverUnitTest {
     }
 
     /**
+     * Issue 40922 - SQL Server variable declarations must stay in the same batch.
+     * Splitting on ';' causes "Must declare the scalar variable" errors.
+     * In script mode (ALT+X), ';'-separated statements are merged into a single
+     * execution batch; only GO creates a new batch.
+     */
+    @Test
+    public void parseSqlServerVariableDeclarationBatch() throws DBException {
+        String singleBatch = "DECLARE @month DATETIME = '2026-03-01';\nSELECT @month;";
+
+        // Script mode (ALT+X): statements merged into one batch
+        SQLParserContext ctx = createParserContext(setDialect(SQLSERVER_DIALECT_NAME), singleBatch);
+        List<SQLScriptElement> elements = SQLScriptParser.extractScriptQueries(
+            ctx, 0, ctx.getDocument().getLength(), true, false, false
+        );
+        assertEquals(1, elements.size());
+        assertEquals(singleBatch, elements.get(0).getText());
+
+        // Editor mode (folding): still splits on ';' for proper folding
+        elements = SQLScriptParser.extractScriptQueries(
+            ctx, 0, ctx.getDocument().getLength(), false, false, false
+        );
+        assertEquals(2, elements.size());
+
+        // Script mode: GO separates into two execution batches
+        String twoBatches = "DECLARE @month DATETIME = '2026-03-01';\nSELECT @month;\nGO\nSELECT 1;";
+        ctx = createParserContext(setDialect(SQLSERVER_DIALECT_NAME), twoBatches);
+        elements = SQLScriptParser.extractScriptQueries(
+            ctx, 0, ctx.getDocument().getLength(), true, false, false
+        );
+        assertEquals(2, elements.size());
+        assertEquals("DECLARE @month DATETIME = '2026-03-01';\nSELECT @month;", elements.get(0).getText().trim());
+        assertEquals("SELECT 1;", elements.get(1).getText().trim());
+
+        // PostgreSQL still splits on ';' even in script mode
+        ctx = createParserContext(setDialect(POSTGRESQL_DIALECT_NAME), singleBatch);
+        elements = SQLScriptParser.extractScriptQueries(
+            ctx, 0, ctx.getDocument().getLength(), true, false, false
+        );
+        assertEquals(2, elements.size());
+    }
+
+    /**
      * Issue 34731
      */
     @Test

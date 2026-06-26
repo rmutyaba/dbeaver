@@ -51,6 +51,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.*;
 import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * SQL parser
@@ -1030,6 +1031,13 @@ public class SQLScriptParser {
             expandQueries(parserContext, queryList);
         }
 
+        if (scriptMode) {
+            String[] batchSeparators = parserContext.getSyntaxManager().getDialect().getScriptBatchSeparators();
+            if (batchSeparators != null) {
+                queryList = mergeIntoBatches(queryList, document, batchSeparators);
+            }
+        }
+
         if (parseParameters) {
             // Parse parameters
             for (SQLScriptElement element : queryList) {
@@ -1039,6 +1047,107 @@ public class SQLScriptParser {
             }
         }
         return queryList;
+    }
+
+    /**
+     * Merges parsed script elements that belong to the same execution batch.
+     * Elements are in the same batch if no batch separator (e.g. GO) appears
+     * between them in the original document text.
+     */
+    @NotNull
+    private static List<SQLScriptElement> mergeIntoBatches(
+        @NotNull List<SQLScriptElement> elements,
+        @NotNull IDocument document,
+        @NotNull String[] batchSeparators
+    ) {
+        if (elements.size() <= 1) {
+            return elements;
+        }
+        Pattern[] separatorPatterns = buildSeparatorPatterns(batchSeparators);
+        List<SQLScriptElement> merged = new LinkedList<>();
+        int batchStart = -1;
+        int batchEnd = -1;
+        DBPDataSource batchDataSource = null;
+
+        for (SQLScriptElement element : elements) {
+            if (!(element instanceof SQLQuery query)) {
+                if (batchStart >= 0) {
+                    merged.add(createBatchQuery(document, batchDataSource, batchStart, batchEnd));
+                    batchStart = -1;
+                }
+                merged.add(element);
+                continue;
+            }
+            if (batchStart < 0) {
+                batchStart = query.getOffset();
+                batchEnd = query.getOffset() + query.getLength();
+                batchDataSource = query.getDataSource();
+                continue;
+            }
+            if (hasBatchSeparator(document, batchEnd, query.getOffset(), separatorPatterns)) {
+                merged.add(createBatchQuery(document, batchDataSource, batchStart, batchEnd));
+                batchStart = query.getOffset();
+                batchEnd = query.getOffset() + query.getLength();
+                batchDataSource = query.getDataSource();
+            } else {
+                batchEnd = query.getOffset() + query.getLength();
+            }
+        }
+        if (batchStart >= 0) {
+            merged.add(createBatchQuery(document, batchDataSource, batchStart, batchEnd));
+        }
+        return merged;
+    }
+
+    @NotNull
+    private static Pattern[] buildSeparatorPatterns(@NotNull String[] batchSeparators) {
+        Pattern[] patterns = new Pattern[batchSeparators.length];
+        for (int i = 0; i < batchSeparators.length; i++) {
+            patterns[i] = Pattern.compile(
+                "^\\s*" + Pattern.quote(batchSeparators[i]) + "\\s*$",
+                Pattern.CASE_INSENSITIVE | Pattern.MULTILINE
+            );
+        }
+        return patterns;
+    }
+
+    private static boolean hasBatchSeparator(
+        @NotNull IDocument document,
+        int gapStart,
+        int gapEnd,
+        @NotNull Pattern[] separatorPatterns
+    ) {
+        if (gapEnd <= gapStart) {
+            return false;
+        }
+        try {
+            String gapText = document.get(gapStart, gapEnd - gapStart);
+            for (Pattern p : separatorPatterns) {
+                if (p.matcher(gapText).find()) {
+                    return true;
+                }
+            }
+        } catch (BadLocationException e) {
+            log.debug("Failed to read gap text between script elements", e);
+            return true;
+        }
+        return false;
+    }
+
+    @NotNull
+    private static SQLQuery createBatchQuery(
+        @NotNull IDocument document,
+        @Nullable DBPDataSource dataSource,
+        int start,
+        int end
+    ) {
+        try {
+            String text = SQLUtils.fixLineFeeds(document.get(start, end - start));
+            return new SQLQuery(dataSource, text, start, end - start);
+        } catch (BadLocationException e) {
+            log.debug("Failed to read batch text from document", e);
+            return new SQLQuery(dataSource, "", start, end - start);
+        }
     }
 
     private static void expandQueries(@NotNull SQLParserContext parserContext, @NotNull List<SQLScriptElement> queryList) {
