@@ -61,6 +61,8 @@ public class ClickhouseDataSource extends GenericDataSource {
 
     private static Map<String, String> dataTypeMap = new HashMap<>();
     private final TableEnginesCache engineCache = new TableEnginesCache();
+    // output_format_binary_write_json_as_string was introduced in ClickHouse 24.10.
+    private static final Version JSON_AS_STRING_MIN_VERSION = new Version(24, 10, 0);
 
     static {
         dataTypeMap.put(String.class.getName(), "String");
@@ -311,6 +313,10 @@ public class ClickhouseDataSource extends GenericDataSource {
             return DBPDataKind.ARRAY;
         } else if (typeName.startsWith(ClickhouseConstants.DATA_TYPE_TUPLE)) {
             return DBPDataKind.STRUCT;
+        } else if (typeName.equalsIgnoreCase(ClickhouseConstants.DATA_TYPE_JSON)) {
+            // Render JSON columns through the JSON content viewer/editor (see ClickhouseJSONValueHandler).
+            // Exact match only: parameterized JSON(...) and Nullable(JSON)/Array(JSON)/Map(_,JSON) stay UNKNOWN.
+            return DBPDataKind.CONTENT;
         }
         return super.resolveDataKind(typeName, valueType);
     }
@@ -370,6 +376,57 @@ public class ClickhouseDataSource extends GenericDataSource {
             }
         }
 
+        enableJsonStringSerialization(connection);
+
         return connection;
+    }
+
+    /**
+     * Makes the driver serialize {@code JSON} columns as canonical JSON strings, so that
+     * {@code getString()} returns valid JSON instead of a flattened {@code java.util.Map}. This is what
+     * lets the JSON content viewer/editor render those columns (see {@code ClickhouseJSONValueHandler}).
+     * <p>
+     * The {@code output_format_binary_write_json_as_string} setting is applied through the driver's own
+     * default query settings rather than a {@code SET} statement: a server-side {@code SET} changes the
+     * wire format without the driver knowing, which desynchronizes its binary reader. The setting is only
+     * applied when the server actually exposes it, so connecting to servers that predate it is unaffected.
+     */
+    private void enableJsonStringSerialization(@NotNull Connection connection) {
+        if (!isJsonStringSerializationSupported(connection)) {
+            return;
+        }
+        try {
+            Object querySettings = BeanUtils.invokeObjectMethod(
+                connection, ClickhouseConstants.DRIVER_GET_DEFAULT_QUERY_SETTINGS_METHOD);
+            BeanUtils.invokeObjectMethod(
+                querySettings,
+                ClickhouseConstants.DRIVER_SERVER_SETTING_METHOD,
+                new Class[]{String.class, String.class},
+                new Object[]{ClickhouseConstants.SETTING_JSON_AS_STRING, "1"});
+            BeanUtils.invokeObjectMethod(
+                connection,
+                ClickhouseConstants.DRIVER_SET_DEFAULT_QUERY_SETTINGS_METHOD,
+                new Class[]{querySettings.getClass()},
+                new Object[]{querySettings});
+        } catch (Throwable e) {
+            log.debug("Can't enable JSON string serialization for ClickHouse JSON columns", e);
+        }
+    }
+
+    /**
+     * Whether the connected server is new enough to expose the
+     * {@code output_format_binary_write_json_as_string} setting (introduced in ClickHouse 24.10). The
+     * version is taken from the already-open connection, so it is available even for the very first
+     * connection (before the data source caches the server version) and needs no access to
+     * {@code system.settings}, which may be restricted or fail for some users.
+     */
+    private boolean isJsonStringSerializationSupported(@NotNull Connection connection) {
+        try {
+            String serverVersion = connection.getMetaData().getDatabaseProductVersion();
+            return new Version(serverVersion).compareTo(JSON_AS_STRING_MIN_VERSION) >= 0;
+        } catch (Throwable e) {
+            log.debug("Can't determine ClickHouse server version for JSON rendering", e);
+            return false;
+        }
     }
 }
