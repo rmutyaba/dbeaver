@@ -1462,6 +1462,27 @@
             value="232,242,254">
             <description>%colorDefinition.org.jkiss.dbeaver.sql.editor.color.aiSuggestion.background.description</description>
         </colorDefinition>
+        <colorDefinition
+                label="%colorDefinition.org.jkiss.dbeaver.sql.editor.color.compiler.trace.label"
+                categoryId="org.jkiss.dbeaver.ui.presentation.sql"
+                id="org.jkiss.dbeaver.sql.editor.color.compiler.trace"
+                value="COLOR_DARK_BLUE">
+            <description>%colorDefinition.org.jkiss.dbeaver.sql.editor.color.compiler.trace.description</description>
+        </colorDefinition>
+        <colorDefinition
+                label="%colorDefinition.org.jkiss.dbeaver.sql.editor.color.compiler.warn.label"
+                categoryId="org.jkiss.dbeaver.ui.presentation.sql"
+                id="org.jkiss.dbeaver.sql.editor.color.compiler.warn"
+                value="COLOR_DARK_YELLOW">
+            <description>%colorDefinition.org.jkiss.dbeaver.sql.editor.color.compiler.warn.description</description>
+        </colorDefinition>
+        <colorDefinition
+                label="%colorDefinition.org.jkiss.dbeaver.sql.editor.color.compiler.error.label"
+                categoryId="org.jkiss.dbeaver.ui.presentation.sql"
+                id="org.jkiss.dbeaver.sql.editor.color.compiler.error"
+                value="COLOR_DARK_RED">
+            <description>%colorDefinition.org.jkiss.dbeaver.sql.editor.color.compiler.error.description</description>
+        </colorDefinition>
         <!-- Colors for Query Plan -->
         <themeElementCategory label="%themeElementCategory.org.jkiss.dbeaver.sql.plan.view.label" id="org.jkiss.dbeaver.sql.plan.view.colors">
             <description>%themeElementCategory.org.jkiss.dbeaver.sql.plan.view.description</description>

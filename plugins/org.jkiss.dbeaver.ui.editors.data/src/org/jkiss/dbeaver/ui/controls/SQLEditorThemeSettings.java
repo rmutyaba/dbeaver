@@ -67,6 +67,12 @@ public class SQLEditorThemeSettings extends ThemeListener {
     public Color editorAISuggestionColor;
     @ThemeColor(ThemeConstants.SQL_EDITOR_COLOR_AI_SUGGESTION_BACKGROUND)
     public Color editorAISuggestionBackgroundColor;
+    @ThemeColor(ThemeConstants.SQL_EDITOR_COLOR_COMPILER_TRACE)
+    public Color editorCompilerTraceColor;
+    @ThemeColor(ThemeConstants.SQL_EDITOR_COLOR_COMPILER_WARN)
+    public Color editorCompilerWarnColor;
+    @ThemeColor(ThemeConstants.SQL_EDITOR_COLOR_COMPILER_ERROR)
+    public Color editorCompilerErrorColor;
 
     public static final SQLEditorThemeSettings instance = new SQLEditorThemeSettings();
 

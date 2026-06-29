@@ -34,6 +34,7 @@ import org.jkiss.dbeaver.model.exec.compile.DBCCompileError;
 import org.jkiss.dbeaver.model.exec.compile.DBCCompileLogBase;
 import org.jkiss.dbeaver.model.exec.compile.DBCSourceHost;
 import org.jkiss.dbeaver.ui.UIUtils;
+import org.jkiss.dbeaver.ui.controls.SQLEditorThemeSettings;
 import org.jkiss.dbeaver.utils.GeneralUtils;
 import org.jkiss.utils.ArrayUtils;
 import org.jkiss.utils.CommonUtils;
@@ -106,20 +107,20 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
             if (infoTable == null || infoTable.isDisposed()) {
                 return;
             }
-            int color = -1;
+            org.eclipse.swt.graphics.Color themeColor = null;
             switch (type) {
                 case LOG_LEVEL_TRACE:
-                    color = SWT.COLOR_DARK_BLUE;
+                    themeColor = SQLEditorThemeSettings.instance.editorCompilerTraceColor;
                     break;
                 case LOG_LEVEL_DEBUG:
                 case LOG_LEVEL_INFO:
                     break;
                 case LOG_LEVEL_WARN:
-                    color = SWT.COLOR_DARK_YELLOW;
+                    themeColor = SQLEditorThemeSettings.instance.editorCompilerWarnColor;
                     break;
                 case LOG_LEVEL_ERROR:
                 case LOG_LEVEL_FATAL:
-                    color = SWT.COLOR_DARK_RED;
+                    themeColor = SQLEditorThemeSettings.instance.editorCompilerErrorColor;
                     break;
                 default:
                     break;
@@ -140,8 +141,8 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
                     item.setText(1, String.valueOf(((DBCCompileError) message).getLine()));
                     item.setText(2, String.valueOf(((DBCCompileError) message).getPosition()));
                 }
-                if (color != -1) {
-                    item.setForeground(infoTable.getDisplay().getSystemColor(color));
+                if (themeColor != null) {
+                    item.setForeground(themeColor);
                 }
                 item.setData(message);
                 infoTable.showItem(item);
@@ -156,7 +157,8 @@ public class ObjectCompilerLogViewer extends DBCCompileLogBase {
                     prevMessage = errorMessage;
                     TableItem stackItem = new TableItem(infoTable, SWT.NONE);
                     stackItem.setText(errorMessage);
-                    stackItem.setForeground(infoTable.getDisplay().getSystemColor(SWT.COLOR_RED));
+                    org.eclipse.swt.graphics.Color errorColor = SQLEditorThemeSettings.instance.editorCompilerErrorColor;
+                    stackItem.setForeground(errorColor != null ? errorColor : infoTable.getDisplay().getSystemColor(SWT.COLOR_DARK_RED));
                     infoTable.showItem(stackItem);
                 }
             }
