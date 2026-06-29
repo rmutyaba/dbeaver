@@ -834,6 +834,18 @@ public class DataSourceRegistry<T extends DataSourceDescriptor> implements DBPDa
                 addDataSourceFolder((DataSourceFolder) folder);
             }
 
+            // Remove untouched profiles
+            // purgeUntouched removes only data sources and folders
+            // Profiles are always removed if they are not in the config
+            for (DBWNetworkProfile profile : networkProfileManager.getProfiles()) {
+                if (!parseResults.updatedProfiles.contains(profile)) {
+                    parseResults.removedProfiles.add(profile);
+                }
+            }
+            for (DBWNetworkProfile profile : parseResults.removedProfiles) {
+                networkProfileManager.removeProfile(profile);
+            }
+
             if (purgeUntouched) {
                 for (DataSourceDescriptor ds : dataSources.values()) {
                     if (!parseResults.addedDataSources.contains(ds) && !parseResults.updatedDataSources.contains(ds) &&
@@ -1129,6 +1141,11 @@ public class DataSourceRegistry<T extends DataSourceDescriptor> implements DBPDa
 
         public ProjectNetworkProfileManager(@NotNull DBPProject project) {
             this.project = project;
+        }
+
+        @Override
+        public void reloadProfiles() {
+            project.getDataSourceRegistry().refreshConfig();
         }
 
         @Override
