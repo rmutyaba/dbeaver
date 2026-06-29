@@ -16,12 +16,14 @@
  */
 package org.jkiss.dbeaver.model.ai;
 
+import com.google.gson.annotations.JsonAdapter;
 import org.jkiss.code.NotNull;
 import org.jkiss.code.Nullable;
 import org.jkiss.dbeaver.DBException;
 import org.jkiss.dbeaver.Log;
 import org.jkiss.dbeaver.model.DBPAdaptable;
 import org.jkiss.dbeaver.model.ai.engine.AIEngineProperties;
+import org.jkiss.dbeaver.model.ai.engine.openai.OpenAIConstants;
 import org.jkiss.dbeaver.model.ai.registry.AIEngineDescriptor;
 import org.jkiss.dbeaver.model.ai.registry.AIEngineRegistry;
 import org.jkiss.dbeaver.model.ai.registry.AISettingsManager;
@@ -36,12 +38,17 @@ import java.util.*;
 public class AISettings implements DBPAdaptable {
     protected static final Log log = Log.getLog(AISettings.class);
     private boolean aiDisabled;
+
+    private final Map<String, AIConfigurationProfile> configurations = new LinkedHashMap<>();
+    private String defaultConfiguration;
+
     private String activeEngine;
+    @JsonAdapter(AISettingsManager.EngineConfigAdapter.class)
     private final Map<String, AIEngineProperties> engineConfigurations = new LinkedHashMap<>();
     private final Map<String, Object> properties = new LinkedHashMap<>();
-    private final Set<String> resolvedSecrets = new HashSet<>();
-
     private final Map<String, String> customInstructions = new LinkedHashMap<>();
+
+    private transient final Set<String> resolvedSecrets = new HashSet<>();
 
     public AISettings() {
         try {
@@ -52,6 +59,58 @@ public class AISettings implements DBPAdaptable {
         }
     }
 
+    @NotNull
+    public AIConfigurationProfile[] getConfigurations() {
+        return configurations.values().toArray(new AIConfigurationProfile[0]);
+    }
+
+    @NotNull
+    public AIConfigurationProfile getDefaultConfiguration() throws DBException {
+        AIConfigurationProfile profile = getDefaultConfigurationOrNull();
+        if (profile == null) {
+            throw new DBException("AI engine is not configured");
+        }
+        return profile;
+    }
+
+    @Nullable
+    public AIConfigurationProfile getDefaultConfigurationOrNull() {
+        return configurations.get(defaultConfiguration);
+    }
+
+    public void setDefaultConfiguration(@Nullable AIConfigurationProfile profile) {
+        defaultConfiguration = profile == null ? null : profile.getProfileId();
+        activeEngine = profile == null ? OpenAIConstants.OPENAI_ENGINE : profile.getEngineId();
+    }
+
+    public AIConfigurationProfile createConfiguration(
+        @NotNull String id,
+        @NotNull AIEngineDescriptor engine
+    ) throws DBException {
+        if (id.isBlank()) {
+            throw new DBException("Empty aI configuration ID");
+        }
+        if (configurations.containsKey(id)) {
+            throw new DBException("AI configuration '" + id + "' already exists");
+        }
+        AIConfigurationProfile profile = new AIConfigurationProfile();
+        profile.setProfileId(id);
+        profile.setEngineId(engine.getId());
+        configurations.put(id, profile);
+
+        return profile;
+    }
+
+    public void removeConfiguration(@NotNull AIConfigurationProfile profile) {
+        configurations.remove(profile.getProfileId());
+        if (defaultConfiguration.equals(profile.getProfileId())) {
+            defaultConfiguration = configurations.isEmpty() ? null : configurations.keySet().iterator().next();
+        }
+    }
+
+    /**
+     * Global AI settings used by different modules
+     */
     @NotNull
     public Map<String, Object> getAllProperties() {
         return properties;
@@ -91,16 +150,17 @@ public class AISettings implements DBPAdaptable {
         customInstructions.putAll(instructions);
     }
 
-
     public boolean isAiDisabled() {
         return aiDisabled;
     }
 
+    // Disables AI integration. Saves configuration.
     public void setAiDisabled(boolean aiDisabled) {
         this.aiDisabled = aiDisabled;
+        AISettingsManager.getInstance().saveSettings();
     }
 
-    @Nullable
+    @NotNull
     public String activeEngine() {
         return activeEngine;
     }
@@ -173,4 +233,46 @@ public class AISettings implements DBPAdaptable {
     public <T> T getAdapter(@NotNull Class<T> adapter) {
         return null;
     }
+
+    // Patches configuration to support legacy configuration format
+    public void migrateLegacySettings() {
+        // Def engine
+        if (activeEngine == null || !hasConfiguration(activeEngine)) {
+            activeEngine = OpenAIConstants.OPENAI_ENGINE;
+        }
+
+        if (configurations.isEmpty() && !engineConfigurations.isEmpty()) {
+            // Profiles from engine settings
+            for (Map.Entry<String, AIEngineProperties> ep : engineConfigurations.entrySet()) {
+                String engineId = ep.getKey();
+                AIEngineDescriptor engineDescriptor = AIEngineRegistry.getInstance().getEngineDescriptor(engineId);
+                if (engineDescriptor != null) {
+                    AIConfigurationProfile cp = new AIConfigurationProfile();
+                    cp.setProfileId(engineId);
+                    cp.setProfileName(engineDescriptor.getLabel());
+                    cp.setEngineId(engineId);
+                    cp.setConfiguration(ep.getValue());
+                    configurations.put(ep.getKey(), cp);
+                }
+            }
+            defaultConfiguration = activeEngine;
+        } else if (!configurations.isEmpty()) {
+            // Set profile IDs
+            for (Map.Entry<String, AIConfigurationProfile> ep : configurations.entrySet()) {
+                ep.getValue().setProfileId(ep.getKey());
+            }
+
+            if (engineConfigurations.isEmpty()) {
+                // Copy to engine configs for backward compatibility
+                for (Map.Entry<String, AIConfigurationProfile> ep : configurations.entrySet()) {
+                    try {
+                        engineConfigurations.put(ep.getValue().getEngineId(), ep.getValue().getConfiguration());
+                    } catch (DBException e) {
+                        log.error(e);
+                    }
+                }
+            }
+        }
+    }
+
 }
