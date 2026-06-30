@@ -60,7 +60,11 @@ public abstract class AbstractExecutionContext<DATASOURCE extends DBPDataSource,
 
         log.debug("Execution context opened (" + dataSource.getName() + "; " + purpose + "; " + this.id +  ")");
 
-        QMUtils.getDefaultHandler().handleContextOpen(this, false);
+        this.onOpenContext();
+    }
+
+    protected void onOpenContext() {
+        QMUtils.getDefaultHandler().handleContextOpen(this, false, true);
     }
 
     public static synchronized long generateContextId() {
